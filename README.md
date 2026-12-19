@@ -1,6 +1,8 @@
 # DeepGlobe AI — Satellite Land-Cover Segmentation
 
-This application provides seven-class semantic segmentation, authenticated prediction history, analysis project CRUD, evaluation charts and an Express feedback service. Model weights, labeled imagery and local settings are excluded from source control. Keep an existing installation's .env and artifacts. The local best.pt checkpoint uses U-Net with ResNet-50, seven outputs, 512-pixel input, ImageNet normalization and canonical channel order. For another checkpoint, match its training configuration.
+DeepGlobe AI labels seven types of land cover in satellite images. Upload an image to see a segmentation mask, compare two models or track changes between dates.
+
+**Stack** | Next.js and React, FastAPI, PyTorch, MongoDB and Express
 
 ## Group members
 
@@ -11,143 +13,64 @@ This application provides seven-class semantic segmentation, authenticated predi
 | Muhammad | 241393 |
 | Syed Zain Abbas Shah | 231217 |
 
-## What you need for predictions
-
-The repository excludes third-party model weights. Download compatible pretrained weights from the original authors under their terms, or train a compatible seven-class model separately. This repository handles inference and evaluation. It does not include a training script. Accounts, uploads and evaluation records stay in your own MongoDB instance. A fresh database starts empty.
-
-For the simplest setup, use one compatible U-Net checkpoint. Create `backend/artifacts/weights/`, save the checkpoint as `best.pt`, and match the encoder and preprocessing in `.env` to its training settings. The local ResNet-50 checkpoint came from Hugging Face. Its exact source URL remains unverified. The [model setup](#model-setup) section lists three other sources. The evaluation results below apply only to the tested checkpoints.
-
 ## Windows setup (PowerShell)
 
-Install Python 3.11/3.12, Node.js 22, Docker Desktop and Git. Start Docker Desktop. Run these steps from the project root for a fresh installation. Skip both environment file copies and secret generation on an existing setup.
+Install Python 3.11 or 3.12, Node.js 22 and Docker Desktop. Start Docker Desktop. Open PowerShell in the downloaded project folder containing `docker-compose.yml`. If you already installed the project, skip to [Start the website](#start-the-website).
+
+### 1. Add the model for predictions
+
+GitHub excludes model weights. For the team's U-Net ResNet-50 model, obtain an authorized copy of `best.pt` and save it at `backend/artifacts/weights/best.pt`. Create the folders if needed. See [model sources and settings](docs/MODELS.md) for other checkpoints.
+
+You can start the site and register without weights. Predictions require a loaded model.
+
+### 2. Install dependencies and create local settings
 
 ```powershell
-if (!(Test-Path .env)) { Copy-Item .env.example .env }
-if (!(Test-Path frontend/.env.local)) { Copy-Item frontend/.env.example frontend/.env.local }
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
-$secret = .\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_hex(32))"
-(Get-Content .env) -replace '^JWT_SECRET=$', "JWT_SECRET=$secret" | Set-Content .env -Encoding ASCII
-notepad .env
-docker compose up -d mongo
+npm.cmd --prefix frontend ci
+npm.cmd --prefix express-service ci
+
+if (!(Test-Path .env)) {
+    $secret = .\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_hex(32))"
+    (Get-Content .env.example) -replace '^JWT_SECRET=$', "JWT_SECRET=$secret" -replace '^MODEL_ENCODER=.*$', 'MODEL_ENCODER=resnet50' | Set-Content .env -Encoding ASCII
+}
+if (!(Test-Path frontend/.env.local)) { Copy-Item frontend/.env.example frontend/.env.local }
 ```
 
-If you already have best.pt, put it in backend/artifacts/weights and set MODEL_ENCODER=resnet50 for the checkpoint used here. For the reproducible 65-scene subset, use the dataset command below and leave the dataset slug empty. For a full download, set `KAGGLE_DATASET_SLUG` to the approved dataset `owner/dataset` containing `*_sat.jpg` and `*_mask.png` pairs, `KAGGLE_WEIGHTS_DATASET_SLUG` to the dataset containing the checkpoint, and `MODEL_FILENAME` to its exact `.pt` basename. Configure your Kaggle username/key, or set `KAGGLE_CONFIG_DIR` to the directory containing your Kaggle credentials file. Accept dataset terms on Kaggle. The downloader uses the installed CLI. If a checkpoint is already present under `backend/artifacts/weights/`, it skips the download. Supported architecture names are `unet`, `unetplusplus`, `deeplabv3plus`, `fpn` using segmentation-models-pytorch, with configurable encoder. The default is SMP U-Net/ResNet34, seven logits, 512 pixels and ImageNet normalization; **verify these against the checkpoint author before running**. MODEL_CLASS_ORDER lists canonical class IDs in checkpoint channel order. Custom architectures or decoder options require adapting `pipeline/model.py`. Full pickled model objects must be converted by their trusted author to tensor state dictionaries; no unsafe deserialization fallback. A mismatch is logged and predictions return 503, rather than using partially loaded weights.
+This creates a private signing key and selects ResNet-50 for the team's `best.pt`. Existing settings are preserved. Keep `.env` private.
 
-Create the admin and start the API (root terminal):
+## Start the website
+
+Open three PowerShell terminals in the project folder. Run each block in its own terminal and leave it open.
+
+**1. Database and API**
 
 ```powershell
-.\.venv\Scripts\python.exe -m backend.create_admin
+docker compose up -d mongo
 .\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 ```
 
-New terminal, root:
+**2. Feedback service**
 
 ```powershell
-cd frontend
-npm install
-npm run dev
+npm.cmd --prefix express-service start
 ```
 
-New terminal, root:
+**3. Website**
 
 ```powershell
-cd express-service
-npm install
-npm start
+npm.cmd --prefix frontend run dev
 ```
 
-Visit http://localhost:3000 and http://localhost:8000/docs. Register an ordinary user or sign in with the admin you created. A missing checkpoint does not block authentication/CRUD; inspect server logs, configure assets, then restart or use admin reload (environment edits require process restart). For a production rendering demonstration, stop the frontend dev server and run `npm run build` then `npm start` with backend running. Development mode does not demonstrate production ISR caching. Use one backend worker so it keeps one instance of each enabled model and one pipeline lock. CPU works; for NVIDIA acceleration install the matching CUDA-enabled PyTorch/torchvision distribution from the official PyTorch installation instructions and set MODEL_DEVICE=auto. Verify with `python -c "import torch; print(torch.cuda.is_available())"` in the venv.
+Open [localhost:3000](http://localhost:3000), register and sign in. In **Analyze image**, try the sample and run a prediction. Check [loaded models](http://localhost:8000/public/model-versions) if the model is missing.
 
-## Analysis workspace
+For admin access, run `.\.venv\Scripts\python.exe -m backend.create_admin` once in another terminal with a new email. To populate **Metrics** on a fresh database, [run the evaluation](docs/AI_PIPELINE.md).
 
-The home page lets visitors drag a divider over the illustrative river scene and change the assumed footprint. The preview uses a saved U-Net ResNet-50 prediction of that exact image. Its three example classes cover only part of the scene.
+## Evaluation results
 
-After signing in, open **Overview** for account-specific totals, recent studies, seven days of activity and a project filter. Mean coverage weights every run equally, including repeated images. Inspect a recent run to open its saved imagery and PDF controls.
-
-### Map and study area
-
-1. Open **Map** and find a city or enter decimal coordinates in latitude, longitude order. Click consecutive corners or type each coordinate pair. Drag markers to adjust the shape.
-2. Review the estimated area in hectares, acres and square kilometres. Export GeoJSON to keep the polygon. The exported ring follows GeoJSON longitude, latitude order. Turf computes the spherical area. Avoid crossing the international date line or drawing self-intersections.
-3. Choose a project and select **Use area in this tab**. Open Analyze image or Compare dates from the map. The boundary and location are temporary tab data, cleared on sign-out. Predictions are saved to the chosen project.
-4. **Compare dates** opens the satellite workflow for this polygon. For uploaded JPEG or PNG files, choose **Use matching map area** only when the final analyzed crop covers the entire footprint with equal-area pixels. The polygon does not georeference uploaded screenshots.
-
-Online street tiles come from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/). The browser requests tiles for the current map view. The app does not prefetch offline map packs. With local services running, coordinate entry, measurement and city search work without internet. The local city list in `frontend/public/cities.json` is adapted from [GeoNames cities15000](https://download.geonames.org/export/dump/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It contains 34,296 ASCII city names, country codes and coordinates ordered by population. It is a city index, so use coordinates for individual addresses or small villages.
-
-### Comparing dates and generating reports
-
-Update existing installations with `python -m pip install -r backend/requirements.txt` in the active Python environment and restart FastAPI. The two comparison modes use different measurements.
-
-**Satellite from map** requires internet and a boundary saved in the same tab. Pick two dates from 2017 onward and a search window. The authenticated `POST /compare/satellite` endpoint sends the bounding box and date ranges to [Earth Search](https://earth-search.aws.element84.com/v1/) and reads portions of public [Sentinel-2 Level-2A imagery](https://registry.opendata.aws/sentinel-2/) without an API key. Reports contain modified Copernicus Sentinel data. Select an area spanning at most 12 km in each direction with at least 25 grid cells. The search considers up to four candidates per date ranked by proximity and scene cloudiness. A single scene must cover the polygon on each date. The two date windows are separated at the midpoint. The report records the actual acquisitions.
-
-The server projects both scenes onto a shared 10 m UTM grid and keeps pixel centers inside the boundary. The 20 m scene classification mask retains vegetation, non-vegetated land and water and excludes clouds, shadows, snow and ambiguous pixels. Each date needs 70% usable coverage. Common valid coverage must be at least 60% and 20 pixels. NDVI is (near infrared minus red) divided by (near infrared plus red). Green and orange indicate increases and decreases of at least 0.15 respectively. This threshold is a heuristic for greenness. Season, weather and residual cloud can affect it. Download the PDF, CSV or PNG before leaving. These observations are separate from AI prediction history.
-
-**Upload images** accepts different JPEG or PNG sizes. Use overhead views of the same place and trim toolbars with **Trim screenshot edges**. The browser scales and center-crops previews without stretching them, up to 1,600 pixels per side. The authenticated `POST /compare/align` endpoint uses OpenCV SIFT feature matches and RANSAC to estimate translation, rotation and uniform scale. The previews go to your FastAPI server. A weak match falls back to a centered preview. Drag the later image or use the sliders and check landmarks by adjusting opacity. Tilt, terrain parallax and major viewpoint changes may prevent a reliable match.
-
-Confirm the outlined area before clicking **Detect changes**. Only the largest fully shared rectangular crop is submitted for each prediction. Both use the same checkpoint. Pink marks pixels whose predicted class differs. Percentage points describe net differences in class share. Each aligned crop is saved separately in History with a dated filename. Download the combined report before leaving.
-
-**Download PDF** creates a report locally in the browser with images, class shares, observations, checkpoint and optional area estimates. The comparison report adds an overview and change mask. The observations use fixed rules, including a review reminder below 70% mean confidence. The threshold is a display heuristic. Confidence is not an accuracy measurement.
-
-Run tests from the repository root with `node --test frontend/tests/*.mjs` and `python -m pytest backend/tests`.
-
-Upload a JPEG or PNG, or use the illustrative sample, and run one model or compare two models on the same scene. The viewer supports the original, mask, adjustable overlay, and a swipe view. The comparison reports class share differences in percentage points and pixel agreement on the smaller mask grid using nearest-neighbor resampling. Agreement measures how often the two predictions match.
-
-For class areas, enter the surveyed footprint of the full scene in hectares below the viewer. Export area CSV includes the footprint and estimated hectares per class for each model. This assumes equal ground area per pixel and a valid image across the entire frame. Cropped or padded tiles require the corresponding valid footprint. Enter the area again when reopening history. The app does not infer scale from JPEG or PNG metadata.
-
-Analyze from a project or select it before running to group the resulting records. History supports filename search, model and project filters, saved image previews, and CSV export. Mask and overlay downloads are PNGs. Deleting a project keeps its prediction records in history.
-
-The built-in ImageGen tool produced `frontend/public/river-valley.jpg` for the landing page and sample upload. Generation prompt:
-
-> Use case: photorealistic-natural. Asset type: geospatial analysis website hero and illustrative test image. Generate a convincing true-color, straight-down satellite orthophoto of a meandering dark teal river crossing a green and ochre agricultural floodplain. Irregular patchwork farm fields, thick deep green riparian woodland, a small textured rural settlement and roads near the right edge. Clear midday, crisp high-resolution land texture, restrained colors, entirely top-down, landscape 3:2 framing. River moves across center from upper left toward lower right. Fill frame with the ground, no sky, no perspective tilt, no typography, no interface, no graphic overlay, no labels, no border, no watermark.
-
-### Model setup
-
-The following settings reproduce the local model configuration once the four compatible checkpoint files are present in `backend/artifacts/weights/`. Copy these settings into the root `.env` in place of the corresponding entries. Omit any optional profiles you do not have.
-
-```dotenv
-MODEL_FILENAME=best.pt
-MODEL_ARCHITECTURE=unet
-MODEL_ENCODER=resnet50
-MODEL_PROFILES='{"unet-resnet34":{"name":"U-Net (ResNet-34)","filename":"deepglobe-unet-resnet34.pt","architecture":"unet","encoder":"resnet34","size":512,"mean":[0.4085,0.3798,0.2822],"std":[0.141,0.1051,0.0927]},"segformer-b0":{"name":"SegFormer B0","filename":"deepglobe-segformer-b0.pt","architecture":"segformer","encoder":"mit_b0","size":512},"deeplabv3plus-resnet50":{"name":"DeepLabV3+ (ResNet-50)","filename":"deepglobe-deeplabv3plus-resnet50.pt","architecture":"deeplabv3plus","encoder":"resnet50","size":1024}}'
-```
-
-Checkpoints must contain compatible PyTorch tensor state dictionaries. Changing a filename alone cannot convert a serialized model or a Safetensors file. For SegFormer, load the publisher's model with Transformers and save a dictionary containing `model_config` from `model.config.to_dict()` and `state_dict` from `model.state_dict()` using `torch.save`. After starting FastAPI, check `http://localhost:8000/public/model-versions` for the loaded models.
-
-The workspace and metrics pages let you select a model. The existing `MODEL_*` settings configure the `default` entry. To add another model, place its trained PyTorch `.pt` checkpoint in `backend/artifacts/weights/` and add a profile to `.env`. Use the checkpoint's actual architecture, encoder and preprocessing. For example, for a trained SMP DeepLabV3+ / ResNet-34 checkpoint:
-
-```dotenv
-MODEL_PROFILES='{"deeplab-resnet34":{"name":"DeepLabV3+ (ResNet-34)","filename":"deeplab-resnet34.pt","architecture":"deeplabv3plus","encoder":"resnet34","size":512,"mean":[0.485,0.456,0.406],"std":[0.229,0.224,0.225],"order":[0,1,2,3,4,5,6],"device":"cpu"}}'
-```
-
-Use a unique ID for each entry. The loader supports the four SMP architectures and `segformer`, and every model must output the seven DeepGlobe classes. A SegFormer `.pt` file contains the Transformers `model_config` dictionary and a tensor `state_dict`. The API loads each configured checkpoint at startup, so allow enough RAM or GPU memory for the profiles you enable. Restart the API after editing `.env`. The admin page can reload a configured checkpoint and evaluate a selected model. Set a profile's `independent_test_confirmed` flag only after checking its training split.
-
-- `deepglobe-unet-resnet34.pt` is David Mora's epoch-20 U-Net checkpoint. Its profile uses the RGB normalization documented in the training code. [Checkpoint and training source](https://github.com/DavidFM43/landcover-segmentation)
-- `deepglobe-segformer-b0.pt` packages Florian Morel's published Safetensors weights and configuration. The publisher does not specify preprocessing, so the profile uses 512-pixel inputs and ImageNet normalization. [Published weights and configuration](https://huggingface.co/florian-morel22/segformer-b0-deepglobe-land-cover/tree/bef722a)
-- `deepglobe-deeplabv3plus-resnet50.pt` contains the tensor weights extracted from the downloaded `best_model (1).pth`. The profile uses the notebook's class order, 1024-pixel input size, and ImageNet normalization. The app resizes uploaded images to that size. [Training notebook](https://www.kaggle.com/code/balraj98/deepglobe-land-cover-classification-deeplabv3?scriptVersionId=46628687)
-
-`GET /public/model-versions` lists the ready model IDs. Send `model_id` as a multipart form field with `POST /predict` or as a query parameter to `GET /metrics`, `POST /admin/model/reload`, and `POST /admin/pipeline/evaluate`. Omitting it selects the default model.
-
-## Dataset and evaluation
-
-The reproducible subset comes from [the public DeepGlobe dataset on Kaggle](https://www.kaggle.com/datasets/balraj98/deepglobe-land-cover-classification-dataset). Check the dataset terms before use. The sample downloader selects 65 distinct labeled training scenes using seed 42. Start with an empty backend/data/raw folder to reproduce this split, since gather processes every pair under raw. Interrupted downloads can be resumed by repeating the sample command. For a complete local dataset, skip that command. Use one pipeline at a time from the root folder.
-
-```powershell
-.\.venv\Scripts\python.exe -m backend.pipeline.sample_dataset
-.\.venv\Scripts\python.exe -m backend.pipeline.run_pipeline all
-```
-
-Run individual stages by replacing `all` with `gather`, `clean`, `features` or `evaluate`. The CLI evaluates the default model. Administrators can select a model in the dashboard. Evaluation runs synchronously and can take several minutes. Run only one pipeline at a time. Restart FastAPI after changing preprocessing settings.
-
-The pipeline splits source images into training and test groups before extracting non-overlapping 512 ? 512 patches. It discards incomplete borders. Each patch has six image statistics. The metadata scaler is fitted on training patches only. The model uses the normalization specified by its checkpoint. The cleaning stage flags contrast outliers using the interquartile range and removes only near-constant training patches among them.
-
-Macro metrics include all seven classes, including Unknown. Undefined precision and recall count as zero. ROC curves use up to 128 seeded pixels per patch and are unavailable for absent classes. Confusion matrices include every labeled pixel. MongoDB stores each report with a timestamp and a hash of the weights and preprocessing configuration.
-
-Set `INDEPENDENT_TEST_CONFIRMED=true` only after verifying that the checkpoint's original training set excluded all test images.
-
-## Evaluation on 19 December 2026
-
-All four checkpoints were tested on the same 208 patches from 13 source images, covering 54,525,952 pixels per model. The other 52 images supplied 832 training patches for feature fitting. Original checkpoint training overlap is unknown. These results are exploratory and require validation on new imagery before operational use.
+On 19 December 2026, we tested four checkpoints on the same 208 patches from 13 images. DeepLabV3+ scored highest on mean IoU (27.79%). These results are exploratory because the original training data may overlap with the test images.
 
 | Model | Pixel accuracy | Macro precision | Macro recall | Macro F1 | Mean IoU | Median CPU time per patch |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -156,7 +79,7 @@ All four checkpoints were tested on the same 208 patches from 13 source images, 
 | SegFormer B0 | 26.18% | 46.30% | 35.41% | 23.45% | 15.41% | 753.9 ms |
 | U-Net ResNet-34 | 26.24% | 19.57% | 20.39% | 16.67% | 9.69% | 678.7 ms |
 
-Once the cleaned patches, preprocessing and checkpoints are ready, run `python -m backend.pipeline.compare_models` from the project root. This appends one MongoDB report per configured model. Sign in and open Metrics to download the comparison CSV or select a model for its JSON report. See [local checks and limitations](docs/VALIDATION.md).
+### Screenshots
 
 ![Four-model comparison](docs/screenshots/comparison-metrics.png)
 
@@ -164,25 +87,12 @@ Once the cleaned patches, preprocessing and checkpoints are ready, run `python -
 
 ![Pixel confusion matrix and intersection over union](docs/screenshots/matrix.png)
 
-![Two-model comparison using the illustrative sample](docs/screenshots/workspace-comparison.png)
+## Guides
 
-## Architecture
+[Using the workspace](docs/WORKSPACE.md) | [Models](docs/MODELS.md) | [AI pipeline](docs/AI_PIPELINE.md) | [API](docs/API.md) | [Troubleshooting](docs/TROUBLESHOOTING.md) | [Validation](docs/VALIDATION.md)
 
-- **Next.js** pre-renders the landing page and model documentation. The public model registry revalidates every 60 seconds. Private pages fetch user data and model metrics after login.
-- **FastAPI** loads configured checkpoints at startup, runs predictions and manages user-owned projects. The modules in `backend/pipeline/` handle data preparation, model loading and evaluation.
-- **MongoDB** stores accounts, projects, prediction logs, evaluation reports and feedback. Uploaded images and prediction files stay in private storage on the API server.
-- **Express** verifies the session through FastAPI's `/me` endpoint before saving feedback.
+## Credits
 
-### Authentication and deployment
-
-FastAPI verifies Argon2id password hashes and issues signed JWTs valid for 20 minutes. Protected routes check account status and permissions on the server. The local frontend stores the token in `sessionStorage`. The development Compose configuration binds MongoDB to localhost without authentication. Before deploying publicly, enable database authentication, configure HTTPS and review session storage and allowed origins.
-
-## API overview
-
-Public: POST /register, POST /token, GET /health, GET /public/model-versions. Authenticated: GET /me, POST /predict (multipart file), GET /metrics, GET /history, GET /history/{id}/mask, GET /history/{id}/assets/{original|mask|overlay}, GET/POST /projects, GET/PUT/DELETE /projects/{id}. Admin: GET /admin/models, GET /admin/users, PUT /admin/users/{id} (activate/deactivate), GET /admin/logs, POST /admin/model/reload, POST /admin/pipeline/{gather|clean|features|evaluate}. Express: POST /feedback. All private AI routes require bearer token; Swagger OAuth2 username is the email address. Uploaded files are stored under private artifacts/predictions; only owner can download mask. Prediction log records user, input metadata/hash, output and timestamp.
-
-## Acknowledgments
-
-The evaluation uses imagery and labels from the DeepGlobe Land Cover Classification Challenge (2018). See [model setup](#model-setup) for pretrained checkpoint credits and [validation notes](docs/VALIDATION.md) for test coverage and limitations.
+The evaluation uses the [DeepGlobe Land Cover Classification Challenge dataset](https://www.kaggle.com/datasets/balraj98/deepglobe-land-cover-classification-dataset). See [checkpoint credits](docs/MODELS.md) and [map and sample image credits](docs/WORKSPACE.md).
 
 The project uses PyTorch, segmentation-models-pytorch, Transformers, NumPy, Pillow, scikit-learn, FastAPI, Pydantic, PyMongo, Argon2, PyJWT, Next.js, React, Recharts, Express, MongoDB and the Kaggle CLI. ChatGPT assisted with code generation and documentation.
