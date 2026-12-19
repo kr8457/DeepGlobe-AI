@@ -2,6 +2,15 @@
 
 This application provides seven-class semantic segmentation, authenticated prediction history, analysis project CRUD, evaluation charts and an Express feedback service. Model weights, labeled imagery and local settings are excluded from source control. Keep an existing installation's .env and artifacts. The local best.pt checkpoint uses U-Net with ResNet-50, seven outputs, 512-pixel input, ImageNet normalization and canonical channel order. For another checkpoint, match its training configuration.
 
+## Group members
+
+| Name | Registration ID |
+| --- | --- |
+| Khalid Rafique | 241371 |
+| Muhammad Mutahir | 241440 |
+| Muhammad | 241393 |
+| Syed Zain Abbas Shah | 231217 |
+
 ## What you need for predictions
 
 The repository excludes third-party model weights. Download compatible pretrained weights from the original authors under their terms, or train a compatible seven-class model separately. This repository handles inference and evaluation. It does not include a training script. Accounts, uploads and evaluation records stay in your own MongoDB instance. A fresh database starts empty.
