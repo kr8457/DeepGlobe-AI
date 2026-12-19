@@ -1,7 +1,5 @@
 # DeepGlobe AI — Satellite Land-Cover Segmentation
 
-Web Engineering & AI · BS AI-V-A/B
-
 This application provides seven-class semantic segmentation, authenticated prediction history, analysis project CRUD, evaluation charts and an Express feedback service. Model weights, labeled imagery and local settings are excluded from source control. Keep an existing installation's .env and artifacts. The local best.pt checkpoint uses U-Net with ResNet-50, seven outputs, 512-pixel input, ImageNet normalization and canonical channel order. For another checkpoint, match its training configuration.
 
 ## What you need for predictions
@@ -123,14 +121,20 @@ Use a unique ID for each entry. The loader supports the four SMP architectures a
 
 ## Dataset and evaluation
 
-The reproducible subset comes from [the public DeepGlobe dataset on Kaggle](https://www.kaggle.com/datasets/balraj98/deepglobe-land-cover-classification-dataset). Check the dataset terms and instructor approval before use. The sample downloader selects 65 distinct labeled training scenes using seed 42. Start with an empty backend/data/raw folder to reproduce this split, since gather processes every pair under raw. Interrupted downloads can be resumed by repeating the sample command. For a complete local dataset, skip that command. Use one pipeline at a time from the root folder.
+The reproducible subset comes from [the public DeepGlobe dataset on Kaggle](https://www.kaggle.com/datasets/balraj98/deepglobe-land-cover-classification-dataset). Check the dataset terms before use. The sample downloader selects 65 distinct labeled training scenes using seed 42. Start with an empty backend/data/raw folder to reproduce this split, since gather processes every pair under raw. Interrupted downloads can be resumed by repeating the sample command. For a complete local dataset, skip that command. Use one pipeline at a time from the root folder.
 
 ```powershell
 .\.venv\Scripts\python.exe -m backend.pipeline.sample_dataset
 .\.venv\Scripts\python.exe -m backend.pipeline.run_pipeline all
 ```
 
-Or run gather, clean, features and evaluate separately (replace `all` with stage name). The admin interface exposes these stages as synchronous requests; evaluation can take considerable time, and serializes inference. The CLI loads the default model for evaluation. The API loads the configured models at startup. Metrics are saved to MongoDB and associated with a checkpoint/preprocessing hash. Restart/reload the server after changing preprocessing. Do not run CLI and admin pipeline concurrently. Test patches are deterministic non-overlapping 512-pixel crops; image borders not fitting a patch are omitted. Source-image hashing and grouped 80/20 splitting precede patch generation. Patch records carry six image statistics; they are not independent original images. Instructor must approve this interpretation of 1,000 rows / five features. The metadata scaler is fitted only on training rows; the network uses the checkpoint's original normalization, not the metadata scaler. IQR flags contrast outliers; only near-constant flagged training patches are removed to avoid eliminating unusual valid terrain. Unknown is included as the seventh class. Macro metrics average all seven classes with zero for undefined precision/recall; ROC for absent classes is unavailable. ROC uses up to 128 seeded pixels per test patch, whereas confusion matrix uses all valid pixels. Existing external checkpoint training membership is not known: a fresh split does not prove independence. Set INDEPENDENT_TEST_CONFIRMED=true only after verifying that test sources were excluded from checkpoint training; otherwise dashboard labels results unverified. For strict independent testing, use an approved checkpoint trained on the exact grouped training set or a separate labeled dataset whose provenance is documented. No reported accuracy is fabricated.
+Run individual stages by replacing `all` with `gather`, `clean`, `features` or `evaluate`. The CLI evaluates the default model. Administrators can select a model in the dashboard. Evaluation runs synchronously and can take several minutes. Run only one pipeline at a time. Restart FastAPI after changing preprocessing settings.
+
+The pipeline splits source images into training and test groups before extracting non-overlapping 512 ? 512 patches. It discards incomplete borders. Each patch has six image statistics. The metadata scaler is fitted on training patches only. The model uses the normalization specified by its checkpoint. The cleaning stage flags contrast outliers using the interquartile range and removes only near-constant training patches among them.
+
+Macro metrics include all seven classes, including Unknown. Undefined precision and recall count as zero. ROC curves use up to 128 seeded pixels per patch and are unavailable for absent classes. Confusion matrices include every labeled pixel. MongoDB stores each report with a timestamp and a hash of the weights and preprocessing configuration.
+
+Set `INDEPENDENT_TEST_CONFIRMED=true` only after verifying that the checkpoint's original training set excluded all test images.
 
 ## Evaluation on 19 December 2026
 
@@ -153,25 +157,23 @@ Once the cleaned patches, preprocessing and checkpoints are ready, run `python -
 
 ![Two-model comparison using the illustrative sample](docs/screenshots/workspace-comparison.png)
 
-## Architecture and rubric evidence
+## Architecture
 
-- A1/5.1: functional React components in `frontend/components`, controlled forms, keyed lists, CSS Grid/Flexbox, `useFetch` custom hook, loading/error/empty states.
-- A2: `/` and `/model-docs` SSG; login/register and private workspace/metrics/history/projects/admin use client state and API calls; `/leaderboard` ISR (60 seconds), public release registry only. Protected layout verifies `/me`; API checks authorization independently.
-- A3: metrics page renders dynamic confusion matrix, sampled ROC, metric bars and IoU from `/metrics`.
-- B1–B5: `backend/pipeline/{gather,clean,features,model,evaluate}.py` implement the stages. Versioned model hash, evaluation timestamp and actual results are persisted. Raw files/manifests live in backend/data. The pipeline logs rejected source records and cleaning counts. Admin endpoints expose each stage; model deployment is through lifespan/reload.
-- B6: full owner-scoped project CRUD, query pagination and path IDs; validation exception handler, meaningful status codes.
-- C1–C6: Argon2id salted password hashes; unique email; OAuth2 form login; 20-minute HS256 JWT, environment secret, `Depends`, 401/403, active-user check against database; restricted CORS. No C5 in the supplied rubric. Session token stored in sessionStorage for local educational demo; use HTTPS and hardened session handling for deployment. MongoDB is localhost-only and unauthenticated in the provided development compose; enable authentication for deployment. No refresh token (optional).
-- Integration: Express feedback validates bearer token via FastAPI `/me` and writes MongoDB feedback.
-- 5.3/D5: README, env example, ignore rules and academic acknowledgment included. The group must supply member names and roll numbers and create the submission repository. See docs/VALIDATION.md for the local test scope.
+- **Next.js** pre-renders the landing page and model documentation. The public model registry revalidates every 60 seconds. Private pages fetch user data and model metrics after login.
+- **FastAPI** loads configured checkpoints at startup, runs predictions and manages user-owned projects. The modules in `backend/pipeline/` handle data preparation, model loading and evaluation.
+- **MongoDB** stores accounts, projects, prediction logs, evaluation reports and feedback. Uploaded images and prediction files stay in private storage on the API server.
+- **Express** verifies the session through FastAPI's `/me` endpoint before saving feedback.
+
+### Authentication and deployment
+
+FastAPI verifies Argon2id password hashes and issues signed JWTs valid for 20 minutes. Protected routes check account status and permissions on the server. The local frontend stores the token in `sessionStorage`. The development Compose configuration binds MongoDB to localhost without authentication. Before deploying publicly, enable database authentication, configure HTTPS and review session storage and allowed origins.
 
 ## API overview
 
 Public: POST /register, POST /token, GET /health, GET /public/model-versions. Authenticated: GET /me, POST /predict (multipart file), GET /metrics, GET /history, GET /history/{id}/mask, GET /history/{id}/assets/{original|mask|overlay}, GET/POST /projects, GET/PUT/DELETE /projects/{id}. Admin: GET /admin/models, GET /admin/users, PUT /admin/users/{id} (activate/deactivate), GET /admin/logs, POST /admin/model/reload, POST /admin/pipeline/{gather|clean|features|evaluate}. Express: POST /feedback. All private AI routes require bearer token; Swagger OAuth2 username is the email address. Uploaded files are stored under private artifacts/predictions; only owner can download mask. Prediction log records user, input metadata/hash, output and timestamp.
 
-## Viva guide
+## Acknowledgments
 
-Explain why semantic segmentation predicts a class per pixel, why masks use nearest-neighbor resizing, why normalization must match training, and why grouped split avoids leakage. Trace upload through Pydantic metadata, PIL validation, inference_mode, softmax, argmax, color palette, MongoDB log, response and chart. Explain Argon2 salts vs JWT signatures, 401 vs 403, unique email index and ownership filters. Demonstrate CRUD and admin rejection for ordinary user. Explain SSG/CSR/ISR and why metrics remain private. Explain precision (TP/predicted positives), recall (TP/actual positives), F1, IoU and ROC probabilities. Each member should read and run every module and explain it independently.
+The evaluation uses imagery and labels from the DeepGlobe Land Cover Classification Challenge (2018). See [model setup](#model-setup) for pretrained checkpoint credits and [validation notes](docs/VALIDATION.md) for test coverage and limitations.
 
-## Acknowledgments and completion evidence
-
-Dataset: DeepGlobe Land Cover Classification Challenge (2018). Record actual Kaggle dataset URL, license/version and checkpoint author, URL, license, architecture/training split in your final report. Libraries: Python, PyTorch, segmentation-models-pytorch, NumPy, Pillow, scikit-learn, FastAPI, Pydantic, PyMongo, Argon2, PyJWT, Next.js, React, Recharts, Express, MongoDB, Kaggle CLI. This codebase was generated with ChatGPT assistance; team must review, test, adapt, and disclose that assistance under D5. Add the team's real names and roll numbers before submission. See docs/VALIDATION.md for the scope and limitations of local testing.
+The project uses PyTorch, segmentation-models-pytorch, Transformers, NumPy, Pillow, scikit-learn, FastAPI, Pydantic, PyMongo, Argon2, PyJWT, Next.js, React, Recharts, Express, MongoDB and the Kaggle CLI. ChatGPT assisted with code generation and documentation.

@@ -25,7 +25,7 @@ The 208 test patches are held out from local feature fitting. Original checkpoin
 
 ## Remaining limits
 
-Instructor approval for the dataset and use of patch rows, checkpoint provenance and redistribution rights, group names and roll numbers, repository publication and submission remain with the team. Test coverage does not certify every browser, every control state, token expiry over time, production security, concurrent load, GPS accuracy or GPU execution. The initial evaluation on 18 December covered the default model.
+Check the source licenses before redistributing datasets or model weights. Test coverage does not certify every browser, every control state, token expiry over time, production security, concurrent load, GPS accuracy or GPU execution. The initial evaluation on 18 December covered the default model.
 
 ## Comparing checkpoints
 
@@ -35,7 +35,7 @@ Each CPU model runs sequentially with three PyTorch threads. The median time cov
 
 ## Local environment
 
-The original .venv pointed to a missing Python installation. The local tests and evaluation used a fresh Python 3.12 environment at `.runtime\audit-env\Scripts\python.exe`. Use that executable in place of `.venv\Scripts\python.exe` for this copy of the project. A clean checkout should use the README installation steps. FastAPI was restarted in this environment with all four model versions available.
+Local tests and evaluation used Python 3.12 with all four checkpoints loaded in FastAPI. See the [Windows setup instructions](../README.md#windows-setup-powershell) for a fresh installation.
 
 The authenticated metrics page passed refresh, model switching, mobile page width and JSON download checks. The exported confusion matrix contained 54,525,952 pixels. Its diagonal reproduced the reported 42.57% accuracy. All five displayed aggregate scores matched the downloaded report.
 
