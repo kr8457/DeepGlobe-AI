@@ -6,12 +6,12 @@ DeepGlobe AI labels seven types of land cover in satellite images. Upload an ima
 
 ## Group members
 
-| Name | Registration ID |
-| --- | --- |
-| Khalid Rafique | 241371 |
-| Muhammad Mutahir | 241440 |
-| Muhammad | 241393 |
-| Syed Zain Abbas Shah | 231217 |
+| Name                 | Registration ID |
+| -------------------- | --------------- |
+| Khalid Rafique       | 241371          |
+| Muhammad Mutahir     | 241440          |
+| Muhammad             | 241393          |
+| Syed Zain Abbas Shah | 231217          |
 
 ## Windows setup (PowerShell)
 
@@ -72,12 +72,12 @@ For admin access, run `.\.venv\Scripts\python.exe -m backend.create_admin` once 
 
 On 19 December 2026, we tested four checkpoints on the same 208 patches from 13 images. DeepLabV3+ scored highest on mean IoU (27.79%). These results are exploratory because the original training data may overlap with the test images.
 
-| Model | Pixel accuracy | Macro precision | Macro recall | Macro F1 | Mean IoU | Median CPU time per patch |
-| --- | --- | --- | --- | --- | --- | --- |
-| DeepLabV3+ ResNet-50 | 53.62% | 45.57% | 46.81% | 38.08% | 27.79% | 5145.2 ms |
-| U-Net ResNet-50 | 42.57% | 31.51% | 43.64% | 30.85% | 19.67% | 1161.5 ms |
-| SegFormer B0 | 26.18% | 46.30% | 35.41% | 23.45% | 15.41% | 753.9 ms |
-| U-Net ResNet-34 | 26.24% | 19.57% | 20.39% | 16.67% | 9.69% | 678.7 ms |
+| Model                | Pixel accuracy | Macro precision | Macro recall | Macro F1 | Mean IoU | Median CPU time per patch |
+| -------------------- | -------------- | --------------- | ------------ | -------- | -------- | ------------------------- |
+| DeepLabV3+ ResNet-50 | 53.62%         | 45.57%          | 46.81%       | 38.08%   | 27.79%   | 5145.2 ms                 |
+| U-Net ResNet-50      | 42.57%         | 31.51%          | 43.64%       | 30.85%   | 19.67%   | 1161.5 ms                 |
+| SegFormer B0         | 26.18%         | 46.30%          | 35.41%       | 23.45%   | 15.41%   | 753.9 ms                  |
+| U-Net ResNet-34      | 26.24%         | 19.57%          | 20.39%       | 16.67%   | 9.69%    | 678.7 ms                  |
 
 ### Screenshots
 

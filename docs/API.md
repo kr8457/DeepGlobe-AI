@@ -15,16 +15,16 @@ FastAPI verifies Argon2id password hashes and issues signed JWTs valid for 20 mi
 
 Open [FastAPI Swagger UI](http://localhost:8000/docs) to inspect request bodies and try endpoints. Protected routes require a bearer token.
 
-| Access | Endpoints |
-| --- | --- |
-| Public | `POST /register`, `POST /token`, `GET /health`, `GET /public/model-versions` |
-| Signed in | `GET /me`, `POST /predict` (multipart), `GET /metrics` |
-| Comparisons | `POST /compare/satellite`, `POST /compare/align` |
-| History | `GET /history`, `GET /history/{id}/mask`, `GET /history/{id}/assets/{original\|mask\|overlay}` |
-| Projects | `GET /projects`, `POST /projects`, `GET /projects/{id}`, `PUT /projects/{id}`, `DELETE /projects/{id}` |
-| Admin | `GET /admin/models`, `GET /admin/users`, `PUT /admin/users/{id}`, `GET /admin/logs` |
-| Admin pipeline | `POST /admin/model/reload`, `POST /admin/pipeline/{gather\|clean\|features\|evaluate}` |
-| Express (signed in) | `POST /feedback` |
+| Access              | Endpoints                                                                                              |
+| ------------------- | ------------------------------------------------------------------------------------------------------ |
+| Public              | `POST /register`, `POST /token`, `GET /health`, `GET /public/model-versions`                           |
+| Signed in           | `GET /me`, `POST /predict` (multipart), `GET /metrics`                                                 |
+| Comparisons         | `POST /compare/satellite`, `POST /compare/align`                                                       |
+| History             | `GET /history`, `GET /history/{id}/mask`, `GET /history/{id}/assets/{original\|mask\|overlay}`         |
+| Projects            | `GET /projects`, `POST /projects`, `GET /projects/{id}`, `PUT /projects/{id}`, `DELETE /projects/{id}` |
+| Admin               | `GET /admin/models`, `GET /admin/users`, `PUT /admin/users/{id}`, `GET /admin/logs`                    |
+| Admin pipeline      | `POST /admin/model/reload`, `POST /admin/pipeline/{gather\|clean\|features\|evaluate}`                 |
+| Express (signed in) | `POST /feedback`                                                                                       |
 
 Prediction logs include user, input metadata and hash, output and timestamp. Only the owner can access prediction images.
 
