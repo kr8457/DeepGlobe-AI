@@ -20,3 +20,5 @@ backend/artifacts/
 *.pem
 *.key
 *.pfx
+/DeepGlobe-AI-Semester-Report.docx
+/DeepGlobe-AI-Semester-Report.pdf
