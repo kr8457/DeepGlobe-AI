@@ -6,12 +6,12 @@ DeepGlobe AI labels seven types of land cover in satellite images. Upload an ima
 
 ## Group members
 
-| Name                 | Registration ID |
-| -------------------- | --------------- |
-| Khalid Rafique       | 241371          |
-| Muhammad Mutahir     | 241440          |
-| Muhammad             | 241393          |
-| Syed Zain Abbas Shah | 231217          |
+| Name                 |
+| -------------------- |  
+| Khalid Rafique       |          
+| Muhammad Mutahir     |        
+| Muhammad             | 
+| Syed Zain Abbas Shah | 
 
 ## Windows setup (PowerShell)
 
