@@ -11,7 +11,6 @@ DeepGlobe AI labels seven types of land cover in satellite images. Upload an ima
 | Khalid Rafique       |          
 | Muhammad Mutahir     |        
 | Muhammad             | 
-| Syed Zain Abbas Shah | 
 
 ## Windows setup (PowerShell)
 
